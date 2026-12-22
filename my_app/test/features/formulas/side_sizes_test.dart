@@ -696,7 +696,10 @@ class _Api implements OptimizationApiClient {
   OptimizationRequest? sent;
 
   @override
-  Future<CuttingReport> fetchLengthOptimization(OptimizationRequest request) {
+  Future<CuttingReport> fetchLengthOptimization(
+    OptimizationRequest request, {
+    void Function(OptimizationProgress progress)? onProgress,
+  }) {
     sent = request;
     throw _Sent();
   }

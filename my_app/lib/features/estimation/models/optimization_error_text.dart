@@ -219,6 +219,15 @@ class OptimizationErrorText {
       );
     }
 
+    if (lower.contains('calculation job not found')) {
+      return const EstimationIssue(
+        title: 'The calculation was interrupted',
+        message:
+            'The server restarted or the calculation was cleared before it '
+            'finished. Go back and try the calculation again.',
+      );
+    }
+
     // A bare "<something> failed" from the service layer carries no detail.
     if (RegExp(r'^\w[\w ]* failed$').hasMatch(lower)) {
       return const EstimationIssue(

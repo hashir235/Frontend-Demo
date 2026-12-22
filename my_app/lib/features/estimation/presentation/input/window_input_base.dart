@@ -2289,8 +2289,8 @@ class _WindowInputScreenState extends State<WindowInputScreen> {
       return;
     }
 
-    final int quantity = (int.tryParse(_quantityController.text.trim()) ?? 1)
-        .clamp(1, 500);
+    final int parsedQuantity = int.tryParse(_quantityController.text.trim()) ?? 1;
+    final int quantity = parsedQuantity < 1 ? 1 : parsedQuantity;
 
     try {
       for (int q = 0; q < quantity; q++) {

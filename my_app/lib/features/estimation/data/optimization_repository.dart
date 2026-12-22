@@ -53,6 +53,7 @@ class OptimizationRepository {
     String? displayUnit,
     required String projectName,
     required String projectLocation,
+    void Function(OptimizationProgress progress)? onProgress,
   }) async {
     final OptimizationRequest request = OptimizationRequest.fromReviewItems(
       items,
@@ -69,7 +70,10 @@ class OptimizationRepository {
       projectLocation: projectLocation,
     );
 
-    return _apiClient.fetchLengthOptimization(await _withOwnLengths(request));
+    return _apiClient.fetchLengthOptimization(
+      await _withOwnLengths(request),
+      onProgress: onProgress,
+    );
   }
 
   /// The same job with every length worked out here, from this workshop's

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_app/features/estimation/data/optimization_api_client.dart';
 import 'package:my_app/features/estimation/data/optimization_repository.dart';
 import 'package:my_app/features/estimation/models/cutting_report.dart';
 import 'package:my_app/features/estimation/models/section_recalculation.dart';
@@ -259,5 +260,6 @@ class _FixedReport extends OptimizationRepository {
     String? displayUnit,
     required String projectName,
     required String projectLocation,
+    void Function(OptimizationProgress progress)? onProgress,
   }) async => report;
 }

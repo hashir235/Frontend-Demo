@@ -1,4 +1,5 @@
 import '../../estimation/data/cost_table_api_client.dart';
+import '../../estimation/data/optimization_api_client.dart';
 import '../../estimation/data/optimization_repository.dart';
 import '../../estimation/data/rate_review_api_client.dart';
 import '../../estimation/models/cost_table.dart';
@@ -37,6 +38,7 @@ class FabricationMockOptimizationRepository extends OptimizationRepository {
     String? displayUnit,
     required String projectName,
     required String projectLocation,
+    void Function(OptimizationProgress progress)? onProgress,
   }) async {
     final List<CuttingReportCut> topCuts = <CuttingReportCut>[];
     final List<CuttingReportCut> bottomCuts = <CuttingReportCut>[];

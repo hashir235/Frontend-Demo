@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../flow_nav/models/flow_step.dart';
 import '../data/cost_table_api_client.dart';
+import '../data/optimization_api_client.dart';
 import '../data/optimization_repository.dart';
 import '../data/rate_review_api_client.dart';
 import '../models/cost_table.dart';
@@ -45,6 +48,15 @@ Future<void> openBillInputsFromReview(
     rootNavigator: true,
   );
   final ValueNotifier<int> stage = ValueNotifier<int>(0);
+  final DateTime calculationStartedAt = DateTime.now();
+  final ValueNotifier<OptimizationProgress> progress =
+      ValueNotifier<OptimizationProgress>(
+        OptimizationProgress(
+          percent: 0,
+          elapsedSeconds: 0,
+        ),
+      );
+  Timer? elapsedTimer;
   bool cancelled = false;
   bool dialogOpen = true;
   showDialog<void>(
@@ -54,13 +66,24 @@ Future<void> openBillInputsFromReview(
       canPop: false,
       child: _PreparingBillDialog(
         stage: stage,
+        progress: progress,
         onCancel: () {
           cancelled = true;
+          elapsedTimer?.cancel();
+          elapsedTimer = null;
           Navigator.of(dialogContext).pop();
         },
       ),
     ),
   ).whenComplete(() => dialogOpen = false);
+  elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+    if (!dialogOpen || cancelled) return;
+    final int seconds = DateTime.now().difference(calculationStartedAt).inSeconds;
+    progress.value = OptimizationProgress(
+      percent: progress.value.percent,
+      elapsedSeconds: seconds,
+    );
+  });
 
   final OptimizationRepository optimizer =
       optimization ?? OptimizationRepository();
@@ -84,6 +107,18 @@ Future<void> openBillInputsFromReview(
       context: flowContext,
       projectName: session.projectName,
       projectLocation: session.projectLocation,
+      onProgress: (OptimizationProgress update) {
+        if (!dialogOpen) return;
+        final int localElapsed = DateTime.now()
+            .difference(calculationStartedAt)
+            .inSeconds;
+        progress.value = OptimizationProgress(
+          percent: update.percent,
+          elapsedSeconds: update.elapsedSeconds > localElapsed
+              ? update.elapsedSeconds
+              : localElapsed,
+        );
+      },
     );
     if (!cancelled && report.ok && report.sections.isNotEmpty) {
       stage.value = 1;
@@ -122,6 +157,8 @@ Future<void> openBillInputsFromReview(
 
   // Not disposed: the card is still fading out, and listening, as this runs.
   if (dialogOpen) dialogNavigator.pop();
+  elapsedTimer?.cancel();
+  elapsedTimer = null;
   if (cancelled || !navigator.mounted) return;
 
   final List<(String, Widget)> screens = <(String, Widget)>[
@@ -221,15 +258,26 @@ class _ArrivedRoute<T> extends MaterialPageRoute<T> {
 /// Which of the three steps is being worked out, while the shop waits.
 class _PreparingBillDialog extends StatelessWidget {
   final ValueListenable<int> stage;
+  final ValueListenable<OptimizationProgress> progress;
   final VoidCallback onCancel;
 
-  const _PreparingBillDialog({required this.stage, required this.onCancel});
+  const _PreparingBillDialog({
+    required this.stage,
+    required this.progress,
+    required this.onCancel,
+  });
 
   static const List<String> _steps = <String>[
     'Cutting lengths',
     'Rates',
     'Material summary',
   ];
+
+  static String _elapsedLabel(int seconds) {
+    final int minutes = seconds ~/ 60;
+    final int rest = seconds % 60;
+    return '$minutes:${rest.toString().padLeft(2, '0')}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -287,6 +335,33 @@ class _PreparingBillDialog extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+              if (current == 0)
+                ValueListenableBuilder<OptimizationProgress>(
+                  valueListenable: progress,
+                  builder: (
+                    BuildContext context,
+                    OptimizationProgress value,
+                    _,
+                  ) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: AppTheme.space2),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          LinearProgressIndicator(value: value.percent / 100),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${value.percent}%  •  Time: ${_elapsedLabel(value.elapsedSeconds)}',
+                            key: const Key('preparing_bill_progress'),
+                            style: text.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
             ],
           );

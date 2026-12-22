@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_app/features/estimation/data/cost_table_api_client.dart';
+import 'package:my_app/features/estimation/data/optimization_api_client.dart';
 import 'package:my_app/features/estimation/data/optimization_repository.dart';
 import 'package:my_app/features/estimation/data/rate_review_api_client.dart';
 import 'package:my_app/features/estimation/models/cost_table.dart';
@@ -355,6 +356,7 @@ class _Optimizer extends OptimizationRepository {
     String? displayUnit,
     required String projectName,
     required String projectLocation,
+    void Function(OptimizationProgress progress)? onProgress,
   }) async {
     calls++;
     if (failWith != null) throw failWith!;

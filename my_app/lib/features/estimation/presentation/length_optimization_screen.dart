@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:my_app/core/downloads/pdf_download_workflow.dart';
+
+import '../data/optimization_api_client.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../flow_nav/models/flow_step.dart';
@@ -75,6 +79,10 @@ class _LengthOptimizationScreenState extends State<LengthOptimizationScreen> {
   bool _isLoading = true;
   String? _selectedSectionKey;
   final Set<String> _markedCutRowKeys = <String>{};
+  Timer? _elapsedTimer;
+  DateTime? _calculationStartedAt;
+  int _elapsedSeconds = 0;
+  int _progressPercent = 0;
 
   bool get _canProceedToMaterialSelection {
     final CuttingReport? report = _report;
@@ -417,9 +425,20 @@ class _LengthOptimizationScreenState extends State<LengthOptimizationScreen> {
   }
 
   Future<void> _loadReport() async {
+    _elapsedTimer?.cancel();
+    final DateTime startedAt = DateTime.now();
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _progressPercent = 0;
+      _elapsedSeconds = 0;
+      _calculationStartedAt = startedAt;
+    });
+    _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || !_isLoading || _calculationStartedAt == null) return;
+      setState(() {
+        _elapsedSeconds = DateTime.now().difference(_calculationStartedAt!).inSeconds;
+      });
     });
 
     try {
@@ -429,20 +448,45 @@ class _LengthOptimizationScreenState extends State<LengthOptimizationScreen> {
         context: widget.requestContext,
         projectName: widget.projectName,
         projectLocation: widget.projectLocation,
+        onProgress: (OptimizationProgress progress) {
+          if (!mounted) return;
+          setState(() {
+            _progressPercent = progress.percent;
+            if (progress.elapsedSeconds > _elapsedSeconds) {
+              _elapsedSeconds = progress.elapsedSeconds;
+            }
+          });
+        },
       );
       if (!mounted) {
         return;
       }
+      _elapsedTimer?.cancel();
+      _elapsedTimer = null;
       setState(() => _show(report));
     } on Exception catch (error) {
       if (!mounted) {
         return;
       }
+      _elapsedTimer?.cancel();
+      _elapsedTimer = null;
       setState(() {
         _isLoading = false;
         _errorMessage = error.toString();
       });
     }
+  }
+
+  String get _elapsedLabel {
+    final int minutes = _elapsedSeconds ~/ 60;
+    final int seconds = _elapsedSeconds % 60;
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  void dispose() {
+    _elapsedTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -468,7 +512,36 @@ class _LengthOptimizationScreenState extends State<LengthOptimizationScreen> {
 
   Widget _buildBody(BuildContext context) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                'Calculating the cutting plan...',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 16),
+              LinearProgressIndicator(value: _progressPercent / 100),
+              const SizedBox(height: 10),
+              Text(
+                '$_progressPercent%  •  Time: $_elapsedLabel',
+                key: const Key('optimization_progress_label'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Large projects can take a few minutes. Please keep the app '
+                'open until the result appears.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     if (_errorMessage != null) {
